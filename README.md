@@ -1,73 +1,70 @@
-# Agro-Node RAK3172: Monitoreo de Presión Industrial y Suelo (RS485)
+# AgroRak — Nodo Agrícola LoRaWAN de Ultra Bajo Consumo
 
-Nodo LoRaWAN de ultra bajo consumo diseñado para entornos agrícolas. Integra un transceptor **RAK3172** con una etapa de potencia conmutada para alimentar sensores externos de 12V (Modbus RTU) solo durante el ciclo de lectura.
+**AgroRak** es un dispositivo IoT de grado industrial diseñado para la agricultura de precisión. El sistema adquiere telemetría en campo mediante sensores con lazo de corriente de 4–20 mA e interfaces RS-485 (Modbus RTU), transmitiendo los datos a largas distancias a través de redes LoRaWAN bajo un esquema de ultra bajo consumo de energía.
 
-## Especificaciones de Hardware
-
-| Componente | Referencia | Función |
-| :--- | :--- | :--- |
-| **MCU/LoRa** | RAK3172 (U1) | STM32WLE5CC, Stack LoRaWAN v1.0.3. |
-| **RS485 IC** | THVD2450DR (U5) | Transceptor robusto con protección contra fallas. |
-| **Boost 12V** | MT3608 (U3) | Elevador para alimentación de sensores (V_CC +12). |
-| **LDO 3.3V** | MCP1700T (U4) | Regulación de sistema con $I_q$ de 1.6µA. |
-| **Cargador** | MCP73831T (U2) | Gestión de carga Li-Po/Solar. |
-
-## Mapeo de Pines (RAK3172)
-
-| Pin | Señal | Función |
-| :--- | :--- | :--- |
-| **PA15** | `RS_485_ENA` | Habilitación de etapa Boost +12V (Active HIGH). |
-| **PA0** | `DE` | Driver Enable (RS485). |
-| **PA1** | `RE` | Receiver Enable (RS485 - Negado). |
-| **PA8** | `NIV_BAT` | Lectura ADC de voltaje de batería (Divisor resistivo). |
-| **PB2/3/4** | `LEDS` | Indicadores de estado: Sistema, LoRa y RS485. |
-| **PA2/3** | `UART2` | Interfaz de flasheo / Galio Flash Tool. |
-
-## Estrategia de Eficiencia Energética
-
-El diseño utiliza **Power Gating** para maximizar la vida útil de la batería:
-1. El sistema permanece en **Deep Sleep** (MCU ~1.6µA).
-2. Al despertar, se activa `RS_485_ENA` (PA15) para encender el regulador **MT3608**.
-3. Se realiza el polling Modbus a los sensores de suelo/presión.
-4. Se apaga la etapa de potencia y el nodo vuelve a modo sleep tras el Uplink LoRaWAN.
-
-## Modelo de Datos (Payload Sugerido)
-
-Para optimizar el *Airtime*, los datos se transmiten en formato binario:
-
-| Offset | Variable | Tipo | Factor |
-| :--- | :--- | :--- | :--- |
-| 0-1 | Presión | uint16 | 0.01 (bar) |
-| 2-3 | Humedad | uint16 | 0.1 (%) |
-| 4-5 | Temp | int16 | 0.1 (°C) |
-| 6-7 | V_Bat | uint16 | 0.001 (V) |
-
-## Despliegue Rápido
-
-1. **Flasheo:** Conectar vía UART2 (J3) o SWD (J2).
-2. **Configuración:** Ajustar `AppEUI` y `AppKey` en el firmware basado en RAK Unified Interface (RUI3).
-3. **Sensores:** Conectar sensores RS485 en el bloque **J5**. Asegurar que la polaridad de `P_N` y `P_P` sea correcta.
-
-## Consumo Energético
-
-Análisis de consumo proyectado desde $V_{BAT}$ (3.3V nominal). Los valores reflejan el comportamiento del hardware bajo gestión de energía activa (Power Gating).
-
-| Componente | Modo Dormido | Modo Activo | Pico / Máximo |
-| :--- | :--- | :--- | :--- |
-| **RAK3172** (MCU + LoRa) | ~2 µA (Deep Sleep) | ~5 mA (RX/Processing) | ~87 mA (TX @ +22dBm) |
-| **MT3608** (Boost 3.3V ⮕ 12V) | 0.1 µA (Shutdown) | 100-200 µA (PFM) | ~260 mA (Carga sensores) |
-| **MCP1700** (LDO 3.3V) | 1.6 µA (Iq típica) | ~90 mA (Sistema) | 250 mA (Límite IC) |
-| **THVD2450** (RS485) | < 1 µA (Disabled) | 1.8-2.4 mA (RX) | 3.5-5.6 mA (TX+RX) |
-| **MCP73831** (Charger) | ~5 µA (No Panel) | ~1 mA + Carga | 212 mA (Carga R4=470Ω) |
-| **Sensores Modbus x2** | 2-5 mA (Standby) | 25-50 mA (Medición) | ~60 mA (Arranque) |
-| **LEDs (R/V/A)** | 0 mA (Apagados) | ~4 mA (c/u) | ~12 mA (Full On) |
-| **ADC Batería** (R1+R2) | 16.5 µA (Constante) | 16.5 µA | 16.5 µA |
-
-### Notas de Eficiencia
-* **Corriente de Reposo Total:** Se estima un *quiescent current* de sistema de **~25-30 µA** (considerando que el Power Gating corta totalmente la alimentación de 12V a los sensores).
-* **Consumo ADC:** Los 16.5 µA del divisor resistivo representan la mayor fuga constante. *Mejora sugerida para v1.1:* Implementar un MOSFET de canal P para conmutar el divisor solo durante la lectura.
-* **Impacto del Boost:** La eficiencia del MT3608 es crítica; se recomienda mantener los cables de los sensores de suelo cortos para minimizar caídas de tensión y picos de corriente innecesarios.
+> **Nota sobre propiedad y derechos:** Este proyecto fue desarrollado por José de Jesús Amezcua López durante sus prácticas profesionales en **Galio Electronics**. El diseño de hardware y esquemáticos se incluyen en este repositorio como parte de su portafolio profesional con la debida autorización de la empresa.
 
 ---
-**Diseñado por:** José Amezcua
-**Estado:** MVP v1.0
+
+## Características Principales
+
+- **Procesamiento y Radio RF:** Módulo **RAK3172** (basado en el SoC STM32WLE5CC con núcleo ARM Cortex-M4).
+- **Conectividad:** Protocolo **LoRaWAN** en la banda US915 (Clase A), optimizado para ciclos prolongados de *Deep Sleep*.
+- **Lazo de Corriente 4–20 mA:** Front-end analógico con resistencia de precisión (1%) y filtrado pasabajo RC para transmisores de presión/nivel.
+- **Interfaz RS-485 / Modbus RTU:** Transceptor dedicado para la integración de sondas agrícolas multivariable (NPK, pH, conductividad eléctrica, humedad de suelo).
+- **Gestión Inteligente de Energía (Sensor Power Control):** Control de energización de la etapa analógica y bus RS-485 mediante un pin de habilitación (`EN`) desde el RAK3172. La alimentación a los sensores externos solo se activa durante la ventana de muestreo para maximizar la autonomía de la batería.
+- **Power Management:** Sistema de carga de batería Li-Ion / LiFePO4 mediante panel solar y regulación LDO con ultra baja corriente de reposo ($I_q$).
+
+---
+
+## Arquitectura de Hardware
+
+El diseño de la PCB fue realizado en **Altium Designer**, priorizando la integridad de señal y la eficiencia energética.
+```text
+                     +-------------------+
+                     |    PANEL SOLAR    |
+                     +---------+---------+
+                               |
+                               v
+                     +-------------------+
+                     | POWER MANAGEMENT  |
+                     |   Charger & LDO   |
+                     +---------+---------+
+                               |
+                               v
+                     +-------------------+
+                     |      RAK3172      |
+                     |  (LoRaWAN + MCU)  |
+                     +---+-----------+---+
+                         |           |
+            +------------+           +------------+
+            |                        | (Datos/UART)
+            v                        v
+  +------------------+      +------------------+
+  | Sensores 4-20 mA |      |    Bus RS-485    |
+  | (Presión/Nivel)  |      |   (Modbus RTU)   |
+  +--------+---------+      +--------+---------+
+           ^                         ^
+           |    [Pin ENABLE GPIO]    |
+           +-------------------------+
+
+```
+
+
+## Especificaciones Técnicas
+
+| Parámetro | Descripción |
+| --- | --- |
+| **Microcontrolador / RF** | RAK3172 (STM32WLE5CC) |
+| **Frecuencia RF** | 915 MHz (US915) |
+| **Entradas Analógicas** | Lazo de corriente 4–20 mA |
+| **Entradas Digitales / Bus** | RS-485 (Half-Duplex) con protección TVS |
+| **Estrategia de Energía** | Desconexión de sensores en *Sleep* vía GPIO `EN` |
+| **Alimentación** | Batería recargable + Recarga Solar |
+| **Herramienta de Diseño PCB** | Altium Designer |
+
+---
+
+## Estructura del Repositorio
+
+- `hardware/`: Esquemáticos de diseño de la PCB creados en Altium Designer.
